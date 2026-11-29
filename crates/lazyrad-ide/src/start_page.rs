@@ -16,7 +16,8 @@ use std::sync::OnceLock;
 use xui_code_editor::{EditorTheme, FontConfig, Highlighter, LineState, RhaiHighlighter, Token};
 use xui_core::app::Ui;
 use xui_core::backend::{
-    Backend, Canvas, Event, NodeKind, NodeSpec, Result as UiResult, TextStyle, WidgetId, WindowId,
+    Backend, Canvas, Event, NodeKind, NodeSpec, Result as UiResult, TextStyle, WidgetId,
+    WindowIcon, WindowId,
 };
 use xui_core::geometry::Rect;
 use xui_core::units::{Dip, dip};
@@ -52,7 +53,7 @@ const ICON_SIDE: u32 = 64;
 /// embedded PNG cannot be decoded.
 pub(crate) fn install_window_icon(backend: &dyn Backend, window: WindowId) {
     if let Some(icon) = logo().and_then(|logo| scaled(logo, ICON_SIDE)) {
-        backend.set_window_icon(window, &icon);
+        backend.set_window_icon(window, &WindowIcon::image(icon));
     }
 }
 
@@ -449,6 +450,7 @@ mod tests {
             .expect("the offscreen window opens");
         install_window_icon(&backend, window);
         let icon = backend.window_icon(window).expect("an icon was set");
+        let icon = icon.closest(ICON_SIDE).expect("the icon has an image");
         assert_eq!((icon.width(), icon.height()), (ICON_SIDE, ICON_SIDE));
     }
 }

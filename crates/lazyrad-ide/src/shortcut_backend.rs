@@ -18,9 +18,9 @@ use std::rc::Rc;
 
 use xui_core::app::Proxy;
 use xui_core::backend::{
-    Backend, Cursor, Event, FontSpec, ImplKind, NativeWindowHandle, NodeKind, NodeSpec, Painter,
-    ParentRef, PlatformSpec, Result, TextLayout, TextMetrics, TextShaper, TextStyle, TimerId,
-    Waker, WidgetId, WindowId,
+    Backend, Cursor, Event, FontSpec, NativeWindowHandle, NodeSpec, Painter, ParentRef,
+    PlatformSpec, Result, TextLayout, TextMetrics, TextShaper, TextStyle, TimerId, Waker, WidgetId,
+    WindowIcon, WindowId,
 };
 use xui_core::image::Image;
 use xui_core::router::WidgetHost;
@@ -156,7 +156,7 @@ impl<M: Send + 'static> Backend for ShortcutBackend<M> {
 
     // Also defaulted (a no-op), so a missing forward would silently drop the
     // IDE's window icon.
-    fn set_window_icon(&self, window: WindowId, icon: &Image) {
+    fn set_window_icon(&self, window: WindowId, icon: &WindowIcon) {
         self.inner.set_window_icon(window, icon);
     }
 
@@ -232,10 +232,6 @@ impl<M: Send + 'static> Backend for ShortcutBackend<M> {
         self.inner.set_text(id, text);
     }
 
-    fn set_cue(&self, id: WidgetId, cue: &str) {
-        self.inner.set_cue(id, cue);
-    }
-
     fn text(&self, id: WidgetId) -> String {
         self.inner.text(id)
     }
@@ -294,8 +290,12 @@ impl<M: Send + 'static> Backend for ShortcutBackend<M> {
         self.inner.kill_timer(window, id);
     }
 
-    fn supports(&self, kind: NodeKind) -> ImplKind {
-        self.inner.supports(kind)
+    fn now(&self) -> Option<std::time::Duration> {
+        self.inner.now()
+    }
+
+    fn request_frame(&self, window: WindowId) -> bool {
+        self.inner.request_frame(window)
     }
 }
 
@@ -391,7 +391,7 @@ mod tests {
             .open_window(&PlatformSpec::new("icon"))
             .expect("the offscreen window opens");
         let icon = Image::from_rgba(2, 2, vec![255; 16]).expect("a 2x2 image");
-        backend.set_window_icon(window, &icon);
+        backend.set_window_icon(window, &WindowIcon::image(icon));
         assert!(
             inner.window_icon(window).is_some(),
             "the wrapped backend received the icon"
