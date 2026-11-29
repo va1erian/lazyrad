@@ -18,9 +18,9 @@ use std::rc::Rc;
 
 use xui_core::app::Proxy;
 use xui_core::backend::{
-    Backend, Cursor, Event, FontSpec, ImplKind, NativeWindowHandle, NodeKind, NodeSpec, Painter,
-    ParentRef, PlatformSpec, Result, TextLayout, TextMetrics, TextShaper, TextStyle, TimerId,
-    Waker, WidgetId, WindowId,
+    Backend, Cursor, Event, FontSpec, NativeWindowHandle, NodeSpec, Painter, ParentRef,
+    PlatformSpec, Result, TextLayout, TextMetrics, TextShaper, TextStyle, TimerId, Waker, WidgetId,
+    WindowIcon, WindowId,
 };
 use xui_core::image::Image;
 use xui_core::router::WidgetHost;
@@ -156,7 +156,7 @@ impl<M: Send + 'static> Backend for ShortcutBackend<M> {
 
     // Also defaulted (a no-op), so a missing forward would silently drop the
     // IDE's window icon.
-    fn set_window_icon(&self, window: WindowId, icon: &Image) {
+    fn set_window_icon(&self, window: WindowId, icon: &WindowIcon) {
         self.inner.set_window_icon(window, icon);
     }
 
@@ -232,10 +232,6 @@ impl<M: Send + 'static> Backend for ShortcutBackend<M> {
         self.inner.set_text(id, text);
     }
 
-    fn set_cue(&self, id: WidgetId, cue: &str) {
-        self.inner.set_cue(id, cue);
-    }
-
     fn text(&self, id: WidgetId) -> String {
         self.inner.text(id)
     }
@@ -294,8 +290,26 @@ impl<M: Send + 'static> Backend for ShortcutBackend<M> {
         self.inner.kill_timer(window, id);
     }
 
-    fn supports(&self, kind: NodeKind) -> ImplKind {
-        self.inner.supports(kind)
+    fn now(&self) -> Option<std::time::Duration> {
+        self.inner.now()
+    }
+
+    fn request_frame(&self, window: WindowId) -> bool {
+        self.inner.request_frame(window)
+    }
+
+    // Defaulted too: without it a menu asks who holds the focus, hears
+    // `None` and closes as soon as a submenu takes the focus.
+    fn focus_holder(&self, window: WindowId) -> Option<WidgetId> {
+        self.inner.focus_holder(window)
+    }
+
+    fn prefers_reduced_motion(&self) -> bool {
+        self.inner.prefers_reduced_motion()
+    }
+
+    fn system_theme(&self) -> Option<Theme> {
+        self.inner.system_theme()
     }
 }
 
@@ -391,7 +405,7 @@ mod tests {
             .open_window(&PlatformSpec::new("icon"))
             .expect("the offscreen window opens");
         let icon = Image::from_rgba(2, 2, vec![255; 16]).expect("a 2x2 image");
-        backend.set_window_icon(window, &icon);
+        backend.set_window_icon(window, &WindowIcon::image(icon));
         assert!(
             inner.window_icon(window).is_some(),
             "the wrapped backend received the icon"
@@ -407,5 +421,25 @@ mod tests {
             .expect("the offscreen window opens");
         assert_eq!(backend.dpi(window), inner.dpi(window));
         assert_eq!(backend.client_rect(window), inner.client_rect(window));
+    }
+
+    #[test]
+    fn the_wrapper_reports_the_focus_holder() {
+        use xui_core::backend::{NodeKind, ParentRef};
+
+        let inner: Rc<dyn Backend> = Rc::new(xui_canvas::OffscreenBackend::new());
+        let backend = ShortcutBackend::<u32>::new(Rc::clone(&inner), |_| None);
+        let window = backend
+            .open_window(&PlatformSpec::new("focus"))
+            .expect("the offscreen window opens");
+        let node = backend
+            .create(
+                ParentRef::Window(window),
+                &NodeSpec::new(NodeKind::Custom, xui_core::Rect::new(0, 0, 10, 10)).tab_stop(),
+            )
+            .expect("a node");
+        backend.focus(node);
+        // A menu keeps its submenu open only when it can see who took the focus.
+        assert_eq!(backend.focus_holder(window), Some(node));
     }
 }

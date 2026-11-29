@@ -18,9 +18,9 @@ use lazyrad_runtime::{FormRuntime, ReloadOutcome};
 use xui_canvas::OffscreenBackend;
 use xui_core::app::run_app;
 use xui_core::backend::{
-    Backend, Cursor, Event, FontSpec, ImplKind, NativeWindowHandle, NodeKind, NodeSpec, Painter,
-    ParentRef, PlatformSpec, Result as BackendResult, TextLayout, TextMetrics, TextShaper,
-    TextStyle, TimerId, Waker, WidgetId, WindowId,
+    Backend, Cursor, Event, FontSpec, NativeWindowHandle, NodeSpec, Painter, ParentRef,
+    PlatformSpec, Result as BackendResult, TextLayout, TextMetrics, TextShaper, TextStyle, TimerId,
+    Waker, WidgetId, WindowId,
 };
 use xui_core::image::Image;
 use xui_core::router::WidgetHost;
@@ -187,9 +187,6 @@ impl Backend for TimerBackend {
     }
     fn kill_timer(&self, _window: WindowId, id: TimerId) {
         self.timers.borrow_mut().remove(&id.0);
-    }
-    fn supports(&self, kind: NodeKind) -> ImplKind {
-        self.inner.supports(kind)
     }
 }
 
