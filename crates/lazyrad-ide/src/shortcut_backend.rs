@@ -297,6 +297,20 @@ impl<M: Send + 'static> Backend for ShortcutBackend<M> {
     fn request_frame(&self, window: WindowId) -> bool {
         self.inner.request_frame(window)
     }
+
+    // Defaulted too: without it a menu asks who holds the focus, hears
+    // `None` and closes as soon as a submenu takes the focus.
+    fn focus_holder(&self, window: WindowId) -> Option<WidgetId> {
+        self.inner.focus_holder(window)
+    }
+
+    fn prefers_reduced_motion(&self) -> bool {
+        self.inner.prefers_reduced_motion()
+    }
+
+    fn system_theme(&self) -> Option<Theme> {
+        self.inner.system_theme()
+    }
 }
 
 #[cfg(test)]
@@ -407,5 +421,25 @@ mod tests {
             .expect("the offscreen window opens");
         assert_eq!(backend.dpi(window), inner.dpi(window));
         assert_eq!(backend.client_rect(window), inner.client_rect(window));
+    }
+
+    #[test]
+    fn the_wrapper_reports_the_focus_holder() {
+        use xui_core::backend::{NodeKind, ParentRef};
+
+        let inner: Rc<dyn Backend> = Rc::new(xui_canvas::OffscreenBackend::new());
+        let backend = ShortcutBackend::<u32>::new(Rc::clone(&inner), |_| None);
+        let window = backend
+            .open_window(&PlatformSpec::new("focus"))
+            .expect("the offscreen window opens");
+        let node = backend
+            .create(
+                ParentRef::Window(window),
+                &NodeSpec::new(NodeKind::Custom, xui_core::Rect::new(0, 0, 10, 10)).tab_stop(),
+            )
+            .expect("a node");
+        backend.focus(node);
+        // A menu keeps its submenu open only when it can see who took the focus.
+        assert_eq!(backend.focus_holder(window), Some(node));
     }
 }
